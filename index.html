@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="本日の予定">
+<meta name="theme-color" content="#FAF9F6">
+<title>本日の予定ダッシュボード</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23378ADD'/%3E%3Ctext x='50' y='68' font-size='60' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='600'%3E予%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #FAF9F6;
+    --surface: #FFFFFF;
+    --surface-2: #F1EFE8;
+    --text: #2C2C2A;
+    --text-secondary: #5F5E5A;
+    --text-tertiary: #888780;
+    --border: rgba(0,0,0,0.10);
+    --border-strong: rgba(0,0,0,0.18);
+    --info: #185FA5;
+    --info-bg: #E6F1FB;
+    --danger: #A32D2D;
+    --danger-bg: #FCEBEB;
+    --danger-strong: #E24B4A;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --c-shagyo: #378ADD;
+    --c-jcmtg: #7F77DD;
+    --c-jc: #534AB7;
+    --c-jcjigyo: #3C3489;
+    --c-juyo: #E24B4A;
+    --c-raikyaku: #1D9E75;
+    --c-miura: #BA7517;
+    --c-other: #888780;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    padding-top: calc(env(safe-area-inset-top) + 16px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
+  .container { max-width: 720px; margin: 0 auto; }
+
+  /* ログイン画面 */
+  .login-screen {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 32px 20px;
+    text-align: center;
+    margin-top: 40px;
+  }
+  .login-screen h1 { font-size: 20px; font-weight: 500; margin-bottom: 10px; }
+  .login-screen p { color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; }
+
+  button.primary {
+    background: var(--text);
+    color: var(--surface);
+    border: none;
+    padding: 14px 28px;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-family: inherit;
+    min-height: 44px;
+    width: 100%;
+    max-width: 280px;
+  }
+  button.primary:active { opacity: 0.7; }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 0.5px solid var(--border-strong);
+    padding: 8px 14px;
+    font-size: 13px;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-family: inherit;
+    min-height: 36px;
+  }
+  button.secondary:active { background: var(--surface-2); }
+
+  .setup {
+    background: var(--info-bg);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: #042C53;
+    text-align: left;
+  }
+  .setup summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
+  .setup label { display: block; margin-top: 10px; font-size: 12px; }
+  .setup input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 6px;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    font-family: monospace;
+    font-size: 12px;
+    background: var(--surface);
+    min-height: 40px;
+  }
+
+  /* ヘッダー */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 0.5px solid var(--border);
+    gap: 12px;
+  }
+  .header-left { min-width: 0; flex: 1; }
+  .header-right { text-align: right; flex-shrink: 0; }
+  .date-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .title { font-size: 20px; font-weight: 500; }
+  .clock-label { font-size: 10px; color: var(--text-tertiary); margin-bottom: 2px; }
+  .clock { font-size: 18px; font-weight: 500; font-family: monospace; line-height: 1.2; }
+  .header-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+  .header-actions button { padding: 6px 10px; font-size: 12px; min-height: 32px; }
+
+  /* サマリー */
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .summary-card {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+  }
+  .summary-card .label { font-size: 11px; color: var(--text-secondary); margin-bottom: 2px; }
+  .summary-card .value { font-size: 20px; font-weight: 500; }
+  .summary-card .value.muted { color: var(--text-secondary); }
+  .summary-card .value.danger { color: var(--danger); }
+
+  /* 終日予定 */
+  .allday {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    margin-bottom: 16px;
+  }
+  .allday-header { font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; }
+  .allday-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .allday-pill {
+    padding: 4px 10px;
+    border-radius: var(--radius-md);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .allday-pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .allday-empty { font-size: 12px; color: var(--text-tertiary); font-style: italic; }
+
+  /* 凡例 */
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+    font-size: 11px;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+  }
+  .legend-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .legend-title {
+    font-size: 10px;
+    color: var(--text-tertiary);
+    font-weight: 500;
+    min-width: 50px;
+    padding-top: 1px;
+  }
+  .legend-items { display: flex; flex-wrap: wrap; gap: 6px 10px; flex: 1; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; }
+  .legend-swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+  /* セクションヘッダー */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    margin-top: 20px;
+  }
+  .section-bar { width: 3px; height: 16px; border-radius: 2px; }
+  .section-title { font-size: 14px; font-weight: 500; }
+  .section-count { font-size: 11px; color: var(--text-secondary); }
+  .section-divider { flex: 1; height: 0.5px; background: var(--border); }
+
+  /* タイムライン (スマホ向け) */
+  .timeline {
+    position: relative;
+    padding-left: 56px;
+    margin-bottom: 8px;
+  }
+  .timeline-axis {
+    position: absolute;
+    left: 48px;
+    top: 0;
+    bottom: 0;
+    width: 0.5px;
+    background: var(--border);
+  }
+  .event {
+    position: relative;
+    margin-bottom: 10px;
+  }
+  .event.past { opacity: 0.55; }
+  .event-time {
+    position: absolute;
+    left: -56px;
+    top: 4px;
+    width: 42px;
+    text-align: right;
+    font-size: 11px;
+    font-family: monospace;
+    color: var(--text-secondary);
+  }
+  .event.next .event-time { color: var(--text); font-weight: 500; }
+  .event-dot {
+    position: absolute;
+    left: -10px;
+    top: 8px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--text-tertiary);
+  }
+  .event-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-left: 3px solid var(--text-tertiary);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+  }
+  .event.next .event-card {
+    background: var(--danger-bg);
+    border: 2px solid var(--danger-strong);
+    padding: 10px 12px;
+  }
+  .event.next .event-dot {
+    background: var(--danger-strong);
+    border: 2px solid var(--surface);
+    box-shadow: 0 0 0 2px var(--danger-strong);
+  }
+  .event-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .event-title {
+    font-size: 14px;
+    font-weight: 500;
+    word-break: break-word;
+    flex: 1;
+    min-width: 0;
+  }
+  .event.next .event-title { font-size: 15px; color: #501313; }
+  .event.past .event-title { text-decoration: line-through; }
+  .event-range {
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-family: monospace;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .event.next .event-range { color: #791F1F; }
+  .event-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    word-break: break-word;
+  }
+  .event-meta {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 11px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .event-tag {
+    padding: 2px 8px;
+    border-radius: var(--radius-md);
+    font-size: 11px;
+  }
+  .event-meta a {
+    color: var(--info);
+    text-decoration: underline;
+    font-size: 11px;
+    padding: 2px 0;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    word-break: break-word;
+  }
+  .event-meta a:active { opacity: 0.6; }
+  .badge-next {
+    background: var(--danger-strong);
+    color: white;
+    padding: 2px 8px;
+    border-radius: var(--radius-md);
+  }
+  .badge-done { color: var(--text-secondary); }
+
+  /* 現在時刻ライン */
+  .now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .now-time {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--danger-strong);
+    width: 42px;
+    text-align: right;
+    padding-right: 6px;
+  }
+  .now-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--danger-strong);
+    margin-left: 3px;
+  }
+  .now-bar { flex: 1; height: 1px; background: var(--danger-strong); }
+
+  .empty-section {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    font-style: italic;
+    padding: 8px 0;
+  }
+
+  .status-box {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+  .error-box {
+    background: var(--danger-bg);
+    border: 0.5px solid var(--danger-strong);
+    color: var(--danger);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    word-break: break-word;
+  }
+  .hidden { display: none !important; }
+
+  /* PC向け (画面幅 600px超) */
+  @media (min-width: 600px) {
+    body {
+      padding: 24px 16px;
+    }
+    .login-screen { padding: 40px 32px; margin-top: 80px; }
+    .login-screen h1 { font-size: 22px; }
+    .login-screen p { font-size: 14px; }
+    .title { font-size: 22px; }
+    .clock { font-size: 18px; }
+    .summary { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .summary-card { padding: 12px; }
+    .summary-card .value { font-size: 22px; }
+    .legend { flex-direction: row; gap: 24px; padding: 10px 14px; }
+    .legend-group { flex-direction: column; gap: 6px; flex: 1; }
+    .legend-title { padding-top: 0; }
+    .legend-items { gap: 8px 12px; }
+    .timeline { padding-left: 64px; }
+    .timeline-axis { left: 56px; }
+    .event-time { left: -64px; width: 48px; font-size: 12px; }
+    .event-dot { left: -12px; top: 8px; width: 12px; height: 12px; }
+    .event-card { padding: 10px 14px; }
+    .event-title { font-size: 14px; }
+    .section-bar { width: 4px; height: 18px; }
+    .section-title { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ログイン画面 -->
+  <div id="loginScreen" class="login-screen">
+    <h1>本日の予定ダッシュボード</h1>
+    <p>Googleアカウントでログインして、本日のカレンダーを表示します</p>
+
+    <div class="setup">
+      <details>
+        <summary>クライアントIDを設定する (初回のみ)</summary>
+        <label>Google Cloud Console で取得したOAuth クライアントID
+          <input type="text" id="clientIdInput" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <p style="margin-top: 8px; font-size: 11px;">設定はブラウザに保存されます</p>
+      </details>
+    </div>
+
+    <button class="primary" onclick="handleAuthClick()">Googleでログイン</button>
+    <div id="loginError" class="error-box hidden" style="margin-top: 16px;"></div>
+  </div>
+
+  <!-- ダッシュボード -->
+  <div id="dashboard" class="hidden">
+
+    <div class="header">
+      <div class="header-left">
+        <div class="date-label">📅 <span id="todayLabel"></span></div>
+        <div class="title">本日の予定</div>
+      </div>
+      <div class="header-right">
+        <div class="clock-label">現在時刻</div>
+        <div class="clock" id="clock">--:--</div>
+        <div class="header-actions">
+          <button class="secondary" onclick="loadEvents()">↻</button>
+          <button class="secondary" onclick="handleSignout()">ログアウト</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="errorBox" class="error-box hidden"></div>
+
+    <div class="summary">
+      <div class="summary-card"><div class="label">本日の予定</div><div class="value" id="sumTotal">-</div></div>
+      <div class="summary-card"><div class="label">完了</div><div class="value muted" id="sumDone">-</div></div>
+      <div class="summary-card"><div class="label">次の予定まで</div><div class="value" id="sumNext">-</div></div>
+      <div class="summary-card"><div class="label">重要案件</div><div class="value danger" id="sumImportant">-</div></div>
+    </div>
+
+    <div class="allday">
+      <div class="allday-header">☀ 終日予定</div>
+      <div class="allday-list" id="alldayList"></div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-group">
+        <div class="legend-title">社業</div>
+        <div class="legend-items">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-shagyo);"></span>社業</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-raikyaku);"></span>来客</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-juyo);"></span>製造 重要案件</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-miura);"></span>三浦聡朗</span>
+        </div>
+      </div>
+      <div class="legend-group">
+        <div class="legend-title">JC関連</div>
+        <div class="legend-items">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-jcmtg);"></span>JC MTG</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-jc);"></span>JC</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--c-jcjigyo);"></span>JC 事業</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <div class="section-bar" style="background: var(--c-shagyo);"></div>
+      <div class="section-title">社業</div>
+      <div class="section-count" id="shagyoCount">0件</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="timeline" id="shagyoTimeline">
+      <div class="timeline-axis"></div>
+    </div>
+
+    <div class="section-header">
+      <div class="section-bar" style="background: var(--c-jc);"></div>
+      <div class="section-title">JC関連</div>
+      <div class="section-count" id="jcCount">0件</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="timeline" id="jcTimeline">
+      <div class="timeline-axis"></div>
+    </div>
+
+  </div>
+
+  <div id="loadingScreen" class="status-box hidden">読み込み中...</div>
+
+</div>
+
+<script>
+  const DISCOVERY_DOC = 'https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest';
+  const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly';
+  const CLIENT_ID_KEY = 'gcal_dashboard_client_id';
+
+  let tokenClient;
+  let gapiInited = false;
+  let gisInited = false;
+  let CLIENT_ID = localStorage.getItem(CLIENT_ID_KEY) || '';
+
+  document.getElementById('clientIdInput').value = CLIENT_ID;
+  document.getElementById('clientIdInput').addEventListener('change', (e) => {
+    CLIENT_ID = e.target.value.trim();
+    localStorage.setItem(CLIENT_ID_KEY, CLIENT_ID);
+    if (gapiInited && gisInited) initTokenClient();
+  });
+
+  function classifyCalendar(calendarName) {
+    if (!calendarName) return { type: 'other', section: 'shagyo', color: 'var(--c-other)', label: 'その他' };
+    const name = calendarName;
+    if (name.includes('三浦聡朗')) return { type: 'miura', section: 'shagyo', color: 'var(--c-miura)', label: '三浦聡朗' };
+    if (name.includes('製造') && name.includes('重要')) return { type: 'juyo', section: 'shagyo', color: 'var(--c-juyo)', label: '製造 重要案件' };
+    if (name.includes('来客')) return { type: 'raikyaku', section: 'shagyo', color: 'var(--c-raikyaku)', label: '社業 来客' };
+    if (name.includes('JC') && name.includes('事業')) return { type: 'jcjigyo', section: 'jc', color: 'var(--c-jcjigyo)', label: 'JC 事業' };
+    if (name.includes('JC') && name.includes('MTG')) return { type: 'jcmtg', section: 'jc', color: 'var(--c-jcmtg)', label: 'JC MTG' };
+    if (name.includes('JC')) return { type: 'jc', section: 'jc', color: 'var(--c-jc)', label: 'JC' };
+    if (name.includes('社業')) return { type: 'shagyo', section: 'shagyo', color: 'var(--c-shagyo)', label: '社業' };
+    return { type: 'other', section: 'shagyo', color: 'var(--c-other)', label: calendarName };
+  }
+
+  function tagStyle(classification) {
+    const colorMap = {
+      shagyo: ['#E6F1FB', '#0C447C'],
+      raikyaku: ['#E1F5EE', '#04342C'],
+      juyo: ['#FCEBEB', '#501313'],
+      miura: ['#FAEEDA', '#412402'],
+      jcmtg: ['#EEEDFE', '#26215C'],
+      jc: ['#EEEDFE', '#26215C'],
+      jcjigyo: ['#EEEDFE', '#26215C'],
+      other: ['#F1EFE8', '#444441'],
+    };
+    const [bg, fg] = colorMap[classification.type] || colorMap.other;
+    return `background: ${bg}; color: ${fg};`;
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clock').textContent = `${hh}:${mm}`;
+  }
+  setInterval(updateClock, 30000);
+  updateClock();
+
+  function setTodayLabel() {
+    const d = new Date();
+    const dow = ['日','月','火','水','木','金','土'][d.getDay()];
+    document.getElementById('todayLabel').textContent =
+      `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${dow})`;
+  }
+
+  function gapiLoaded() { gapi.load('client', initializeGapiClient); }
+  async function initializeGapiClient() {
+    await gapi.client.init({ discoveryDocs: [DISCOVERY_DOC] });
+    gapiInited = true;
+    maybeInitTokenClient();
+  }
+  function gisLoaded() { gisInited = true; maybeInitTokenClient(); }
+  function maybeInitTokenClient() {
+    if (gapiInited && gisInited && CLIENT_ID) initTokenClient();
+  }
+  function initTokenClient() {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: SCOPES,
+      callback: '',
+    });
+  }
+
+  function showLoginError(msg) {
+    const box = document.getElementById('loginError');
+    box.textContent = msg;
+    box.classList.remove('hidden');
+  }
+
+  function handleAuthClick() {
+    if (!CLIENT_ID) {
+      showLoginError('先にOAuthクライアントIDを設定してください');
+      return;
+    }
+    if (!tokenClient) {
+      showLoginError('OAuthが初期化されていません。ページを再読み込みしてください');
+      return;
+    }
+    tokenClient.callback = async (resp) => {
+      if (resp.error !== undefined) {
+        showLoginError('ログインに失敗しました: ' + resp.error);
+        return;
+      }
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      await loadEvents();
+    };
+    if (gapi.client.getToken() === null) {
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    } else {
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
+  }
+
+  function handleSignout() {
+    const token = gapi.client.getToken();
+    if (token !== null) {
+      google.accounts.oauth2.revoke(token.access_token);
+      gapi.client.setToken('');
+    }
+    document.getElementById('dashboard').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+  }
+
+  async function loadEvents() {
+    document.getElementById('errorBox').classList.add('hidden');
+    setTodayLabel();
+    updateClock();
+
+    try {
+      const calRes = await gapi.client.calendar.calendarList.list({ maxResults: 100 });
+      const calendars = calRes.result.items || [];
+
+      const today = new Date();
+      const start = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0);
+      const end   = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
+
+      const eventPromises = calendars.map(cal =>
+        gapi.client.calendar.events.list({
+          calendarId: cal.id,
+          timeMin: start.toISOString(),
+          timeMax: end.toISOString(),
+          singleEvents: true,
+          orderBy: 'startTime',
+          maxResults: 50,
+        }).then(r => (r.result.items || []).map(ev => ({
+          ev: ev,
+          calendarName: cal.summary || cal.summaryOverride || '',
+        }))).catch(() => [])
+      );
+      const allBatches = await Promise.all(eventPromises);
+      const events = allBatches.flat();
+
+      renderDashboard(events);
+    } catch (err) {
+      console.error(err);
+      const box = document.getElementById('errorBox');
+      box.textContent = '予定の取得に失敗しました: ' + (err.result?.error?.message || err.message || err);
+      box.classList.remove('hidden');
+    }
+  }
+
+  function escapeHtml(s) {
+    if (!s) return '';
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function mapLink(location) {
+    if (!location) return '';
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+  }
+
+  function fmtTime(date) {
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  function renderDashboard(items) {
+    const now = new Date();
+    const allday = [];
+    const timed = [];
+
+    items.forEach(({ ev, calendarName }) => {
+      const classification = classifyCalendar(calendarName);
+      if (ev.start.date && !ev.start.dateTime) {
+        allday.push({ ev, calendarName, classification });
+      } else {
+        const startDt = new Date(ev.start.dateTime);
+        const endDt = new Date(ev.end.dateTime);
+        timed.push({ ev, calendarName, classification, startDt, endDt });
+      }
+    });
+
+    timed.sort((a, b) => a.startDt - b.startDt);
+
+    const alldayEl = document.getElementById('alldayList');
+    if (allday.length === 0) {
+      alldayEl.innerHTML = '<span class="allday-empty">なし</span>';
+    } else {
+      alldayEl.innerHTML = allday.map(a => {
+        const ts = tagStyle(a.classification);
+        return `<span class="allday-pill" style="${ts}">
+          <span class="dot" style="background: ${a.classification.color};"></span>
+          ${escapeHtml(a.ev.summary || '(無題)')}
+        </span>`;
+      }).join('');
+    }
+
+    const total = timed.length;
+    const done = timed.filter(t => t.endDt < now).length;
+    const next = timed.find(t => t.startDt > now);
+    const important = timed.filter(t => t.classification.type === 'juyo').length;
+
+    document.getElementById('sumTotal').textContent = `${total}件`;
+    document.getElementById('sumDone').textContent = `${done}件`;
+    document.getElementById('sumImportant').textContent = `${important}件`;
+    if (next) {
+      const diffMin = Math.round((next.startDt - now) / 60000);
+      if (diffMin < 60) {
+        document.getElementById('sumNext').textContent = `${diffMin}分`;
+      } else {
+        const h = Math.floor(diffMin / 60);
+        const m = diffMin % 60;
+        document.getElementById('sumNext').textContent = `${h}時間${m > 0 ? m + '分' : ''}`;
+      }
+    } else {
+      document.getElementById('sumNext').textContent = '—';
+    }
+
+    const shagyoEvents = timed.filter(t => t.classification.section === 'shagyo');
+    const jcEvents = timed.filter(t => t.classification.section === 'jc');
+    document.getElementById('shagyoCount').textContent = `${shagyoEvents.length}件`;
+    document.getElementById('jcCount').textContent = `${jcEvents.length}件`;
+
+    renderTimeline('shagyoTimeline', shagyoEvents, next);
+    renderTimeline('jcTimeline', jcEvents, next);
+  }
+
+  function renderTimeline(containerId, events, nextEvent) {
+    const container = document.getElementById(containerId);
+    const now = new Date();
+    container.innerHTML = '<div class="timeline-axis"></div>';
+
+    if (events.length === 0) {
+      container.insertAdjacentHTML('beforeend', '<div class="empty-section">この区分の予定はありません</div>');
+      return;
+    }
+
+    events.forEach(({ ev, classification, startDt, endDt }) => {
+      const isPast = endDt < now;
+      const isNext = nextEvent && nextEvent.ev.id === ev.id;
+      const classes = ['event'];
+      if (isPast) classes.push('past');
+      if (isNext) classes.push('next');
+
+      const startStr = fmtTime(startDt);
+      const endStr = fmtTime(endDt);
+      const title = escapeHtml(ev.summary || '(無題)');
+      const desc = ev.description ? escapeHtml(ev.description).slice(0, 120) : '';
+      const location = ev.location;
+      const tagBg = tagStyle(classification);
+
+      let metaParts = `<span class="event-tag" style="${tagBg}">${classification.label}</span>`;
+      if (location) {
+        metaParts += `<a href="${mapLink(location)}" target="_blank" rel="noopener">📍 ${escapeHtml(location)}</a>`;
+      }
+      if (ev.hangoutLink || ev.conferenceData) {
+        const link = ev.hangoutLink || (ev.conferenceData?.entryPoints?.[0]?.uri);
+        if (link) metaParts += `<a href="${link}" target="_blank" rel="noopener">📹 オンライン</a>`;
+      }
+      if (isPast) metaParts += `<span class="badge-done">✓ 完了</span>`;
+      if (isNext) metaParts += `<span class="badge-next">次の予定</span>`;
+
+      const html = `
+        <div class="${classes.join(' ')}">
+          <div class="event-time">${startStr}</div>
+          <div class="event-dot" style="border-color: ${classification.color};"></div>
+          <div class="event-card" style="border-left-color: ${classification.color};">
+            <div class="event-row">
+              <div class="event-title">${title}</div>
+              <div class="event-range">${startStr} – ${endStr}</div>
+            </div>
+            ${desc ? `<div class="event-desc">${desc}</div>` : ''}
+            <div class="event-meta">${metaParts}</div>
+          </div>
+        </div>
+      `;
+      container.insertAdjacentHTML('beforeend', html);
+    });
+  }
+</script>
+
+<script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+<script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+
+</body>
+</html>
