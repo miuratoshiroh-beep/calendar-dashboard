@@ -514,11 +514,44 @@
   const DISCOVERY_DOC = 'https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest';
   const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly';
   const CLIENT_ID_KEY = 'gcal_dashboard_client_id';
+  const TOKEN_KEY = 'gcal_dashboard_token';
 
   let tokenClient;
   let gapiInited = false;
   let gisInited = false;
   let CLIENT_ID = localStorage.getItem(CLIENT_ID_KEY) || '';
+
+  // sessionStorage に保存したトークンを復元 (有効期限内のみ)
+  function restoreTokenIfValid() {
+    try {
+      const raw = sessionStorage.getItem(TOKEN_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      // 期限切れまたは無効なものは破棄
+      if (!saved.access_token || !saved.expires_at || saved.expires_at < Date.now()) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        return null;
+      }
+      return saved;
+    } catch (e) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      return null;
+    }
+  }
+
+  function saveToken(tokenResponse) {
+    // expires_in は秒数なのでミリ秒に変換し、現在時刻に加算
+    // 念のため60秒のマージンを取る
+    const expiresAt = Date.now() + ((tokenResponse.expires_in - 60) * 1000);
+    sessionStorage.setItem(TOKEN_KEY, JSON.stringify({
+      access_token: tokenResponse.access_token,
+      expires_at: expiresAt,
+    }));
+  }
+
+  function clearSavedToken() {
+    sessionStorage.removeItem(TOKEN_KEY);
+  }
 
   document.getElementById('clientIdInput').value = CLIENT_ID;
   document.getElementById('clientIdInput').addEventListener('change', (e) => {
@@ -576,8 +609,9 @@
     await gapi.client.init({ discoveryDocs: [DISCOVERY_DOC] });
     gapiInited = true;
     maybeInitTokenClient();
+    tryAutoLogin();
   }
-  function gisLoaded() { gisInited = true; maybeInitTokenClient(); }
+  function gisLoaded() { gisInited = true; maybeInitTokenClient(); tryAutoLogin(); }
   function maybeInitTokenClient() {
     if (gapiInited && gisInited && CLIENT_ID) initTokenClient();
   }
@@ -587,6 +621,17 @@
       scope: SCOPES,
       callback: '',
     });
+  }
+
+  // ページ読み込み時、有効なトークンがあれば自動でダッシュボードを表示
+  function tryAutoLogin() {
+    if (!gapiInited || !gisInited) return;
+    const saved = restoreTokenIfValid();
+    if (!saved) return;
+    gapi.client.setToken({ access_token: saved.access_token });
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    loadEvents();
   }
 
   function showLoginError(msg) {
@@ -609,10 +654,13 @@
         showLoginError('ログインに失敗しました: ' + resp.error);
         return;
       }
+      // トークンをsessionStorageに保存
+      saveToken(resp);
       document.getElementById('loginScreen').classList.add('hidden');
       document.getElementById('dashboard').classList.remove('hidden');
       await loadEvents();
     };
+    // 初回のみ同意画面、2回目以降は同意済みなので即ログイン
     if (gapi.client.getToken() === null) {
       tokenClient.requestAccessToken({ prompt: 'consent' });
     } else {
@@ -626,6 +674,7 @@
       google.accounts.oauth2.revoke(token.access_token);
       gapi.client.setToken('');
     }
+    clearSavedToken();
     document.getElementById('dashboard').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
   }
@@ -662,6 +711,15 @@
       renderDashboard(events);
     } catch (err) {
       console.error(err);
+      // 401(認証エラー)の場合はトークンを破棄してログイン画面に戻す
+      if (err.status === 401 || err.result?.error?.code === 401) {
+        clearSavedToken();
+        gapi.client.setToken('');
+        document.getElementById('dashboard').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+        showLoginError('セッションの有効期限が切れました。再度ログインしてください。');
+        return;
+      }
       const box = document.getElementById('errorBox');
       box.textContent = '予定の取得に失敗しました: ' + (err.result?.error?.message || err.message || err);
       box.classList.remove('hidden');
